@@ -17,7 +17,7 @@ cd NguyenHuuTrongPham_FinalProject_OptimizeCourse
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.\.venv\Scripts\activate
 ```
 
 **macOS / Linux:**
