@@ -4,10 +4,11 @@ Run `run_report.py` to execute all experiments, validation checks, tables, figur
 
 ## Step-by-Step Setup and Run
 
-### 1. Open a terminal in the project folder
+### 1. Clone the repository and open the project folder
 
-```powershell
-cd path\to\tsch_convex_exp_cvxpy_reconstructed
+```bash
+git clone https://github.com/peagle1105/NguyenHuuTrongPham_FinalProject_OptimizeCourse.git
+cd NguyenHuuTrongPham_FinalProject_OptimizeCourse
 ```
 
 ### 2. Create and activate a virtual environment
@@ -38,7 +39,7 @@ pip install -r requirements.txt
 python run_report.py
 ```
 
-*(Optional)* To test a single custom weight triple $(\alpha, \beta, \gamma)$ without overwriting `results/`:
+_(Optional)_ To test a single custom weight triple $(\alpha, \beta, \gamma)$ without overwriting `results/`:
 
 ```bash
 python run_report.py --weights 0.5 0.3 0.2
