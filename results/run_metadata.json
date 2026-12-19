@@ -1,5 +1,5 @@
 {
-  "timestamp_utc": "2026-12-19T06:51:34.565662+00:00",
+  "timestamp_utc": "2026-12-19T18:31:28.424473+00:00",
   "python_version": "3.13.5",
   "platform": "Windows-11-10.0.26340-SP0",
   "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
@@ -18,7 +18,7 @@
     "HIGHS",
     "OSQP"
   ],
-  "elapsed_sec": 22.275,
+  "elapsed_sec": 20.052,
   "settings": {
     "model": {
       "c_min": 10,

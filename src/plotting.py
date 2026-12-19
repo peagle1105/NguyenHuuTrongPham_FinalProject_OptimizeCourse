@@ -43,7 +43,7 @@ def plot_fig2_surrogate_fit(settings=None, surrogates=None):
 
         ax.scatter(
             valid, omega_vals, color="#1f77b4", s=28, alpha=0.85, zorder=3,
-            label=r"$\omega(c)$ (discrete cost)",
+            label=r"$\Omega(c)$ (discrete cost)",
         )
         ax.plot(
             c_dense, q_vals, color="#d62728", linewidth=2.0, zorder=4,
@@ -61,7 +61,7 @@ def plot_fig2_surrogate_fit(settings=None, surrogates=None):
 
         pretty_name = name.replace("_", " ")
         ax.set_title(rf"{pretty_name} ($\alpha={alpha},\ \beta={beta},\ \gamma={gamma}$)")
-        ax.set_ylabel(r"Cost $\omega(c)$ / $q_m(c)$")
+        ax.set_ylabel(r"Cost $\Omega(c)$ / $q_m(c)$")
         ax.margins(y=0.15)
         ax.grid(True, linestyle="--", alpha=0.45)
         ax.legend(
@@ -74,10 +74,10 @@ def plot_fig2_surrogate_fit(settings=None, surrogates=None):
     axes_flat[3].set_xlabel(r"Slotframe Size $c \in \mathcal{A}_{\mathrm{valid}}$")
 
     fig.suptitle(
-        r"Discrete Cost Function $\omega(c)$ vs. Constrained Least-Squares Fit $q_m(c)$",
+        r"Discrete Cost Function $\Omega(c)$ vs. Constrained Least-Squares Fit $q_m(c)$",
         fontsize=12.5, fontweight="bold",
     )
-    plt.tight_layout(rect=[0, 0, 1, 0.96])
+    plt.tight_layout(rect=(0.0, 0.0, 1.0, 0.96))
     out_path = FIGURES_DIR / "fig2_surrogate_fit.png"
     plt.savefig(out_path)
     plt.close(fig)

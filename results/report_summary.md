@@ -1,6 +1,6 @@
 # Reproduction Summary: Convex Quadratic Surrogate Optimization for IEEE 802.15.4 TSCH
 
-- **Generated (UTC)**: `2026-12-19T06:51:34.565662+00:00`
+- **Generated (UTC)**: `2026-12-19T18:31:28.424473+00:00`
 - **Python / Packages**: Python `3.13.5`, NumPy `2.5.5`, pandas `3.1.2`, Matplotlib `3.11.2`, CVXPY `1.9.4`, OSQP `1.1.3`
 - **Platform**: `Windows-11-10.0.26340-SP0` (`Intel64 Family 6 Model 154 Stepping 3, GenuineIntel`)
 
@@ -53,11 +53,11 @@
 ## Section V-D: Computational Runtime Comparison (Table IV)
 | Operation | Mean_ms | Std_ms | P95_ms | P99_ms |
 | --- | --- | --- | --- | --- |
-| Offline fitting | 21.0099 | 5.1644 | 30.1798 | 38.2797 |
-| DPP initialization | 0.3868 | 0.1802 | 0.8116 | 0.8647 |
-| CVXPY online solve | 2.0471 | 0.8699 | 3.8201 | 5.0475 |
-| Exact enumeration | 1.2629 | 0.4921 | 2.3421 | 2.7411 |
-| Stepwise search (per step) | 0.1631 | 0.0878 | 0.2735 | 0.5061 |
+| Offline fitting | 19.5861 | 4.8125 | 28.1368 | 34.2785 |
+| DPP initialization | 0.2435 | 0.0637 | 0.3886 | 0.4882 |
+| CVXPY online solve | 1.6779 | 0.5247 | 2.6369 | 3.8227 |
+| Exact enumeration | 1.0792 | 0.3084 | 1.9171 | 2.0697 |
+| Stepwise search (per step) | 0.0906 | 0.0130 | 0.1060 | 0.1564 |
 
 ## Section V-E: Noise Robustness & 3-Cluster Continuous Timing Probe
 ### Noise Robustness (Averaged Across 4 Standard Scenarios, 80 Trials Each)
@@ -72,13 +72,13 @@
 ### 3-Cluster Continuous QP vs. Extrapolated O(N^3) Search
 | candidate_size_N | enum_1d_us | enum_3clusters_est_ms | cvxpy_3clusters_coupled_ms |
 | --- | --- | --- | --- |
-| 10.0000 | 28.1490 | 2.8149 | 1.2012 |
-| 25.0000 | 29.4533 | 18.4083 | 1.2012 |
-| 50.0000 | 46.7767 | 116.9417 | 1.2012 |
-| 100.0000 | 48.5927 | 485.9267 | 1.2012 |
-| 250.0000 | 71.0337 | 4439.6042 | 1.2012 |
-| 500.0000 | 59.9487 | 1.499e+04 | 1.2012 |
-| 1000.0000 | 87.7430 | 8.774e+04 | 1.2012 |
+| 10.0000 | 27.4873 | 2.7487 | 1.1615 |
+| 25.0000 | 28.4403 | 17.7752 | 1.1615 |
+| 50.0000 | 28.2433 | 70.6083 | 1.1615 |
+| 100.0000 | 29.5637 | 295.6367 | 1.1615 |
+| 250.0000 | 38.5367 | 2408.5417 | 1.1615 |
+| 500.0000 | 46.7477 | 1.169e+04 | 1.1615 |
+| 1000.0000 | 53.7297 | 5.373e+04 | 1.1615 |
 
 ## Section V-F: Qualitative Comparison with ELISE Benchmarks
 | zone | c_exact | c_cvxpy | c_elise_steady | cvxpy_gap_vs_exact_pct | elise_steady_gap_vs_exact_pct | cvxpy_conv_steps | elise_conv_steps |
