@@ -1,4 +1,4 @@
-# TSCH Convex Quadratic Surrogate Optimization
+# Convex Quadratic Surrogate Optimization for IEEE 802.15.4 TSCH Slotframe Selection: An Empirical Evaluation Under Dynamic Priorities and Noise
 
 Run `run_report.py` to execute all experiments, validation checks, tables, figures, and summary output in one step.
 
