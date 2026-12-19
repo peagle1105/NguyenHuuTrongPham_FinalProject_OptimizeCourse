@@ -1,0 +1,11 @@
+Verification_Check,Observed_Result,Pass
+Stage 1 strict convexity (a_m >= 1e-8),3/3 metrics (100%),True
+Stage 2 DPP compliance (is_dcp(dpp=True)),104/104 (100.0%),True
+"1D box bounds c_cont in [10, 70] (Sec. V-B)",104/104 (100.0%),True
+1D coprimality c_cvxpy in A_valid (Sec. V-B),104/104 (100.0%),True
+Dynamic coprimality c_cvxpy in A_valid (Sec. V-C),160/160 (100.0%),True
+Nonnegative regret per step (Sec. V-C),160/160 (100.0%),True
+"|c_cont - clip(-B/(2A), 10, 70)| (Sec. V-B)","Mean 1.94e-04, Max 1.78e-02",True
+OSQP optimal termination status (all logged solves),268/268 (100.0%),True
+OSQP max primal / dual residuals (all logged solves),"Max prim_res=3.23e-04, Max dual_res=2.96e-08",True
+3-cluster continuous QP bounds & sum >= 45 (Sec. V-E),"Feasible=True, sum=155.24, closed-form err=1.42e-14",True

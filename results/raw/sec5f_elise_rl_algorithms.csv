@@ -1,0 +1,5 @@
+algorithm,elise_100ep_mean_reward,elise_100ep_std_reward,requires_offline_rl_training,requires_reward_shaping_gmax_upsilon
+PPO,56.44,0.11,True,True
+A2C,56.37,0.14,True,True
+DQN,56.34,0.15,True,True
+CVXPY_Convex_QP (Proposed),,,False,False

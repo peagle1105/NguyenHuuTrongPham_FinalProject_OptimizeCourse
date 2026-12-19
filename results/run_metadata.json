@@ -1,0 +1,139 @@
+{
+  "timestamp_utc": "2026-12-19T06:51:34.565662+00:00",
+  "python_version": "3.13.5",
+  "platform": "Windows-11-10.0.26340-SP0",
+  "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+  "cpu_count": 16,
+  "packages": {
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "matplotlib": "3.11.2",
+    "cvxpy": "1.9.4",
+    "osqp": "1.1.3"
+  },
+  "cvxpy_installed_solvers": [
+    "CLARABEL",
+    "SCS",
+    "SCIPY",
+    "HIGHS",
+    "OSQP"
+  ],
+  "elapsed_sec": 22.275,
+  "settings": {
+    "model": {
+      "c_min": 10,
+      "c_max": 70,
+      "other_slotframes": [
+        7,
+        13,
+        17
+      ],
+      "p_coeffs": [
+        1.14e-08,
+        -2.22e-06,
+        0.00016,
+        -0.00527,
+        0.935
+      ],
+      "d_coeffs": [
+        -2.99e-08,
+        4.52e-06,
+        0.000581,
+        0.000103
+      ],
+      "r_coeffs": [
+        -0.000276,
+        0.965
+      ],
+      "surrogate_convexity_eps": 1e-08,
+      "static_baseline_c": 13
+    },
+    "standard_scenarios": {
+      "Balanced": [
+        0.4,
+        0.3,
+        0.3
+      ],
+      "Prioritized_Delay": [
+        0.1,
+        0.8,
+        0.1
+      ],
+      "Prioritized_Power": [
+        0.8,
+        0.1,
+        0.1
+      ],
+      "Prioritized_Reliability": [
+        0.1,
+        0.1,
+        0.8
+      ]
+    },
+    "experiments": {
+      "sec5b_accuracy": {
+        "n_random": 100,
+        "seed": 42
+      },
+      "sec5c_dynamic": {
+        "steps_per_zone": 40,
+        "seed": 42,
+        "initial_stepwise_c": 10,
+        "initial_elise_c": 10
+      },
+      "sec5d_runtime": {
+        "weights": [
+          0.4,
+          0.3,
+          0.3
+        ],
+        "offline_warmup": 5,
+        "offline_runs": 50,
+        "dpp_init_warmup": 5,
+        "dpp_init_runs": 50,
+        "online_cvx_warmup": 20,
+        "online_exact_warmup": 50,
+        "online_step_warmup": 50,
+        "online_runs": 500,
+        "stepwise_bench_c": 19
+      },
+      "sec5e_noise": {
+        "noise_levels": [
+          0.0,
+          0.01,
+          0.02,
+          0.03,
+          0.05
+        ],
+        "noise_scales": {
+          "P": 0.1,
+          "D": 0.2,
+          "R": 1.0
+        },
+        "n_trials": 80,
+        "seed": 42
+      },
+      "sec5e_scaling": {
+        "weights": [
+          0.4,
+          0.3,
+          0.3
+        ],
+        "num_clusters": 3,
+        "c_budget_min": 45.0,
+        "grid_sizes": [
+          10,
+          25,
+          50,
+          100,
+          250,
+          500,
+          1000
+        ],
+        "cvx_warmup": 10,
+        "cvx_runs": 200,
+        "enum_1d_runs": 300
+      }
+    }
+  }
+}
