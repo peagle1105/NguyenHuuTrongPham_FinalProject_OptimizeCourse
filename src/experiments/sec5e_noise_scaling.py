@@ -16,7 +16,7 @@ from src.convex_surrogate import (
     prepare_convex_surrogates,
     three_cluster_closed_form,
 )
-from src.elise_benchmark import D_COEFFS, P_COEFFS, R_COEFFS, eval_metrics, eval_objective, get_valid_slotframes
+from src.elise_benchmark import eval_metrics, eval_objective, get_model_coeffs, get_valid_slotframes
 
 
 def run_noise_robustness(settings=None):
@@ -25,6 +25,8 @@ def run_noise_robustness(settings=None):
         settings = load_settings()
 
     m_cfg = settings["model"]
+    model_coeffs = get_model_coeffs(settings)
+    p_c, d_c, r_c = model_coeffs
     exp_cfg = settings["experiments"]["sec5e_noise"]
     n_trials = int(exp_cfg["n_trials"])
     seed = int(exp_cfg["seed"])
@@ -33,7 +35,7 @@ def run_noise_robustness(settings=None):
     eps = float(m_cfg["surrogate_convexity_eps"])
 
     valid = get_valid_slotframes(m_cfg["c_min"], m_cfg["c_max"], tuple(m_cfg["other_slotframes"]))
-    p_vals, d_vals, r_vals = eval_metrics(valid)
+    p_vals, d_vals, r_vals = eval_metrics(valid, p_coeffs=p_c, d_coeffs=d_c, r_coeffs=r_c)
     rng = np.random.default_rng(seed)
 
     fitter = ConvexQuadraticSurrogateFitter(valid, eps=eps)
@@ -42,23 +44,27 @@ def run_noise_robustness(settings=None):
         "D": fitter.fit(d_vals),
         "R": fitter.fit(r_vals),
     }
-    solver_inst = CVXPYSolverWrapper(valid, surr_clean)
+    solver_inst = CVXPYSolverWrapper(
+        valid, surr_clean, c_min=m_cfg["c_min"], c_max=m_cfg["c_max"], model_coeffs=model_coeffs
+    )
 
     scale_p = float(scales["P"])
     scale_d = float(scales["D"])
     scale_r = float(scales["R"])
     n_valid = len(valid)
+    noisy_total_solves = 0
+    noisy_optimal_solves = 0
 
     records = []
     for sigma in noise_levels:
         t_sigma = time.perf_counter()
         for name, (a, b, g) in settings["standard_scenarios"].items():
-            c_true, om_true = solve_exact_enumeration(a, b, g, valid)
+            c_true, om_true = solve_exact_enumeration(a, b, g, valid, model_coeffs=model_coeffs)
 
             if sigma == 0.0:
                 omega_clean = a * p_vals + b * d_vals + (1.0 - g) * r_vals
                 c_raw = int(valid[int(np.argmin(omega_clean))])
-                om_raw_true = eval_objective(c_raw, a, b, g)
+                om_raw_true = eval_objective(c_raw, a, b, g, p_coeffs=p_c, d_coeffs=d_c, r_coeffs=r_c)
 
                 solver_inst.surrogates = surr_clean
                 c_cvx, om_cvx_true, _ = solver_inst.solve(a, b, g)
@@ -81,16 +87,28 @@ def run_noise_robustness(settings=None):
                     r_noisy = r_vals + rng.normal(0.0, sigma * scale_r, size=n_valid)
 
                     omega_noisy = a * p_noisy + b * d_noisy + (1.0 - g) * r_noisy
+                    omega_noisy_map = {int(c): float(val) for c, val in zip(valid, omega_noisy)}
                     c_raw = int(valid[int(np.argmin(omega_noisy))])
-                    om_raw_true = eval_objective(c_raw, a, b, g)
+                    om_raw_true = eval_objective(c_raw, a, b, g, p_coeffs=p_c, d_coeffs=d_c, r_coeffs=r_c)
 
-                    surr = {
-                        "P": fitter.fit(p_noisy),
-                        "D": fitter.fit(d_noisy),
-                        "R": fitter.fit(r_noisy),
-                    }
+                    p_fit, p_st = fitter.fit(p_noisy, return_status=True)
+                    d_fit, d_st = fitter.fit(d_noisy, return_status=True)
+                    r_fit, r_st = fitter.fit(r_noisy, return_status=True)
+                    surr = {"P": p_fit, "D": d_fit, "R": r_fit}
                     solver_inst.surrogates = surr
-                    c_cvx, om_cvx_true, _ = solver_inst.solve(a, b, g, warm_start=False)
+                    # Use ONLY noisy observations for the 3-point local projection (no clean oracle leakage).
+                    c_cvx, om_cvx_true, _ = solver_inst.solve(
+                        a,
+                        b,
+                        g,
+                        warm_start=False,
+                        projection_objective_fn=lambda c, _m=omega_noisy_map: _m[int(c)],
+                    )
+                    online_st = str(solver_inst.problem.status)
+                    for st in (p_st, d_st, r_st, online_st):
+                        noisy_total_solves += 1
+                        if st == "optimal":
+                            noisy_optimal_solves += 1
 
                     c_cvx_list.append(c_cvx)
                     c_raw_list.append(c_raw)
@@ -110,7 +128,11 @@ def run_noise_robustness(settings=None):
 
     df_noise = pd.DataFrame(records)
     df_noise.to_csv(RAW_DIR / "sec5e_noise_robustness.csv", index=False)
-    return df_noise
+    noise_osqp_diag = {
+        "total_solves": noisy_total_solves,
+        "optimal_solves": noisy_optimal_solves,
+    }
+    return df_noise, noise_osqp_diag
 
 
 def run_scaling_analysis(settings=None, surrogates=None):
@@ -119,6 +141,8 @@ def run_scaling_analysis(settings=None, surrogates=None):
         settings = load_settings()
 
     m_cfg = settings["model"]
+    model_coeffs = get_model_coeffs(settings)
+    p_c, d_c, r_c = model_coeffs
     exp_cfg = settings["experiments"]["sec5e_scaling"]
     a, b, g = [float(x) for x in exp_cfg["weights"]]
     K = int(exp_cfg["num_clusters"])
@@ -130,7 +154,9 @@ def run_scaling_analysis(settings=None, surrogates=None):
 
     valid = get_valid_slotframes(m_cfg["c_min"], m_cfg["c_max"], tuple(m_cfg["other_slotframes"]))
     if surrogates is None:
-        surrogates = prepare_convex_surrogates(valid, eps=float(m_cfg["surrogate_convexity_eps"]))
+        surrogates = prepare_convex_surrogates(
+            valid, eps=float(m_cfg["surrogate_convexity_eps"]), model_coeffs=model_coeffs
+        )
 
     A_val, B_val, _ = compute_combined_surrogate_coeffs(surrogates, a, b, g)
     prob_multi, c_vec = build_three_cluster_qp(
@@ -150,14 +176,17 @@ def run_scaling_analysis(settings=None, surrogates=None):
         A_val, B_val, c_min=float(m_cfg["c_min"]), c_max=float(m_cfg["c_max"]), c_budget=c_budget, K=K
     )
     osqp_diag = extract_osqp_diagnostics(prob_multi)
+    sum_c = float(np.sum(c_sol))
     feasible = bool(
         np.all(c_sol >= float(m_cfg["c_min"]) - 1e-6)
         and np.all(c_sol <= float(m_cfg["c_max"]) + 1e-6)
-        and float(np.sum(c_sol)) >= c_budget - 1e-6
+        and sum_c >= c_budget - 1e-6
     )
     three_cluster_diag = {
         "c_sol": c_sol.tolist(),
-        "sum_c": float(np.sum(c_sol)),
+        "sum_c": sum_c,
+        "c_budget": c_budget,
+        "coupling_active": bool(abs(sum_c - c_budget) <= 1e-4),
         "feasible": feasible,
         "closed_form_max_err": float(np.max(np.abs(c_sol - c_cf))),
         "cvxpy_3clusters_coupled_ms": float(t_cvx_multi_ms),
@@ -166,13 +195,13 @@ def run_scaling_analysis(settings=None, surrogates=None):
 
     records = []
     for n_cand in grid_sizes:
-        cand_set = np.linspace(11, 70, n_cand)
+        cand_set = np.linspace(float(m_cfg["c_min"]), float(m_cfg["c_max"]), n_cand)
         t0 = time.perf_counter()
         for _ in range(enum_1d_runs):
             costs = (
-                a * np.polyval(P_COEFFS, cand_set)
-                + b * np.polyval(D_COEFFS, cand_set)
-                + (1.0 - g) * np.polyval(R_COEFFS, cand_set)
+                a * np.polyval(p_c, cand_set)
+                + b * np.polyval(d_c, cand_set)
+                + (1.0 - g) * np.polyval(r_c, cand_set)
             )
             _ = cand_set[int(np.argmin(costs))]
         t_enum_1d_us = (time.perf_counter() - t0) / enum_1d_runs * 1e6
@@ -196,10 +225,11 @@ def run_sec5e_noise_scaling(settings=None, surrogates=None, skip_noise=False):
     if settings is None:
         settings = load_settings()
 
+    noise_osqp_diag = None
     if skip_noise and (RAW_DIR / "sec5e_noise_robustness.csv").exists():
         df_noise = pd.read_csv(RAW_DIR / "sec5e_noise_robustness.csv")
     else:
-        df_noise = run_noise_robustness(settings=settings)
+        df_noise, noise_osqp_diag = run_noise_robustness(settings=settings)
 
     df_scale, three_cluster_diag = run_scaling_analysis(settings=settings, surrogates=surrogates)
 
@@ -209,9 +239,15 @@ def run_sec5e_noise_scaling(settings=None, surrogates=None, skip_noise=False):
     ].mean()
     print(agg.to_string())
 
+    if noise_osqp_diag is not None:
+        print(
+            f"\nNoisy-trial OSQP optimal status: "
+            f"{noise_osqp_diag['optimal_solves']}/{noise_osqp_diag['total_solves']}"
+        )
+
     print("\n=== SECTION V-E: 3-CLUSTER CONTINUOUS QP TIMING PROBE ===")
     print(df_scale.to_string(index=False))
-    return df_noise, df_scale, three_cluster_diag
+    return df_noise, df_scale, three_cluster_diag, noise_osqp_diag
 
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@ from src.elise_benchmark import (
     ELISE_PUBLISHED_BENCHMARKS,
     eval_metrics,
     eval_objective,
+    get_model_coeffs,
     get_valid_slotframes,
     is_coprime_slotframe,
 )
@@ -32,10 +33,16 @@ def run_sec5c_dynamic(settings=None, surrogates=None):
     seed = int(exp_cfg["seed"])
     static_c = int(m_cfg["static_baseline_c"])
 
+    model_coeffs = get_model_coeffs(settings)
+    p_c, d_c, r_c = model_coeffs
     valid = get_valid_slotframes(m_cfg["c_min"], m_cfg["c_max"], tuple(m_cfg["other_slotframes"]))
     if surrogates is None:
-        surrogates = prepare_convex_surrogates(valid, eps=float(m_cfg["surrogate_convexity_eps"]))
-    cvx_solver = CVXPYSolverWrapper(valid, surrogates)
+        surrogates = prepare_convex_surrogates(
+            valid, eps=float(m_cfg["surrogate_convexity_eps"]), model_coeffs=model_coeffs
+        )
+    cvx_solver = CVXPYSolverWrapper(
+        valid, surrogates, c_min=m_cfg["c_min"], c_max=m_cfg["c_max"], model_coeffs=model_coeffs
+    )
     rng = np.random.default_rng(seed)
 
     zone_order = [
@@ -44,16 +51,25 @@ def run_sec5c_dynamic(settings=None, surrogates=None):
         "Zone 3: Power",
         "Zone 4: Reliability",
     ]
+    zone_to_scenario = {
+        "Zone 1: Balanced": "Balanced",
+        "Zone 2: Delay": "Prioritized_Delay",
+        "Zone 3: Power": "Prioritized_Power",
+        "Zone 4: Reliability": "Prioritized_Reliability",
+    }
     zones_cfg = ELISE_PUBLISHED_BENCHMARKS["zones"]
+    std_scenarios = settings.get("standard_scenarios", {})
 
-    c_step = int(valid[0])
+    init_step_cfg = int(exp_cfg.get("initial_stepwise_c", int(valid[0])))
+    c_step = init_step_cfg if init_step_cfg in set(map(int, valid)) else int(valid[0])
     c_elise_prev = int(exp_cfg["initial_elise_c"])
 
     records = []
     step = 0
     for zone_name in zone_order:
         z_data = zones_cfg[zone_name]
-        a, b, g = z_data["weights"]
+        sc_key = zone_to_scenario[zone_name]
+        a, b, g = [float(x) for x in std_scenarios.get(sc_key, z_data["weights"])]
         elise_traj = simulate_elise_rl_zone_steps(
             start_c=c_elise_prev,
             target_c=z_data["elise_steady_c"],
@@ -64,14 +80,14 @@ def run_sec5c_dynamic(settings=None, surrogates=None):
         c_elise_prev = elise_traj[-1]
 
         for idx_in_zone in range(steps_per_zone):
-            c_ex, om_ex = solve_exact_enumeration(a, b, g, valid)
+            c_ex, om_ex = solve_exact_enumeration(a, b, g, valid, model_coeffs=model_coeffs)
             c_cvx, om_cvx, _, diag = cvx_solver.solve_with_diagnostics(a, b, g)
-            c_step, om_step = step_local_search(c_step, a, b, g, valid)
-            _, om_stat = solve_static_baseline(a, b, g, static_c=static_c)
+            c_step, om_step = step_local_search(c_step, a, b, g, valid, model_coeffs=model_coeffs)
+            _, om_stat = solve_static_baseline(a, b, g, static_c=static_c, model_coeffs=model_coeffs)
 
             c_elise = int(elise_traj[idx_in_zone])
-            om_elise = float(eval_objective(c_elise, a, b, g))
-            p_cvx, d_cvx, r_cvx = eval_metrics(c_cvx)
+            om_elise = float(eval_objective(c_elise, a, b, g, p_coeffs=p_c, d_coeffs=d_c, r_coeffs=r_c))
+            p_cvx, d_cvx, r_cvx = eval_metrics(c_cvx, p_coeffs=p_c, d_coeffs=d_c, r_coeffs=r_c)
 
             records.append({
                 "iteration": step,

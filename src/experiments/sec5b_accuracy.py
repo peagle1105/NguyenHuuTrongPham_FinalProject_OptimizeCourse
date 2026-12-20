@@ -9,6 +9,7 @@ from src.convex_surrogate import CVXPYSolverWrapper, prepare_convex_surrogates
 from src.elise_benchmark import (
     ELISE_PUBLISHED_BENCHMARKS,
     eval_objective,
+    get_model_coeffs,
     get_valid_slotframes,
     is_coprime_slotframe,
 )
@@ -26,10 +27,16 @@ def run_sec5b_accuracy(settings=None, surrogates=None):
     seed = int(exp_cfg["seed"])
     static_c = int(m_cfg["static_baseline_c"])
 
+    model_coeffs = get_model_coeffs(settings)
+    p_c, d_c, r_c = model_coeffs
     valid = get_valid_slotframes(m_cfg["c_min"], m_cfg["c_max"], tuple(m_cfg["other_slotframes"]))
     if surrogates is None:
-        surrogates = prepare_convex_surrogates(valid, eps=float(m_cfg["surrogate_convexity_eps"]))
-    cvx_solver = CVXPYSolverWrapper(valid, surrogates)
+        surrogates = prepare_convex_surrogates(
+            valid, eps=float(m_cfg["surrogate_convexity_eps"]), model_coeffs=model_coeffs
+        )
+    cvx_solver = CVXPYSolverWrapper(
+        valid, surrogates, c_min=m_cfg["c_min"], c_max=m_cfg["c_max"], model_coeffs=model_coeffs
+    )
 
     zone_lookup = {
         "Balanced": ELISE_PUBLISHED_BENCHMARKS["zones"]["Zone 1: Balanced"],
@@ -49,21 +56,23 @@ def run_sec5b_accuracy(settings=None, surrogates=None):
 
     records = []
     for name, group, a, b, g in scenarios:
-        c_exact, om_exact = solve_exact_enumeration(a, b, g, valid)
+        c_exact, om_exact = solve_exact_enumeration(a, b, g, valid, model_coeffs=model_coeffs)
         c_cvx, om_cvx, c_cont, diag = cvx_solver.solve_with_diagnostics(a, b, g)
-        c_stat, om_stat = solve_static_baseline(a, b, g, static_c=static_c)
+        c_stat, om_stat = solve_static_baseline(a, b, g, static_c=static_c, model_coeffs=model_coeffs)
 
         gap_cvx = (om_cvx - om_exact) / om_exact * 100.0
         gap_stat = (om_stat - om_exact) / om_exact * 100.0
         delta_c = abs(c_cvx - c_exact)
 
-        all_costs = np.sort([eval_objective(c, a, b, g) for c in valid])
-        top1_hit = int(np.isclose(om_cvx, all_costs[0], atol=1e-12))
+        all_costs = np.sort([eval_objective(c, a, b, g, p_coeffs=p_c, d_coeffs=d_c, r_coeffs=r_c) for c in valid])
+        top1_hit = int(c_cvx == c_exact)
         top2_hit = int(om_cvx <= all_costs[1] + 1e-12)
 
         z_info = zone_lookup.get(name)
         c_elise = z_info["elise_steady_c"] if z_info else np.nan
-        om_elise = eval_objective(c_elise, a, b, g) if z_info else np.nan
+        om_elise = (
+            eval_objective(c_elise, a, b, g, p_coeffs=p_c, d_coeffs=d_c, r_coeffs=r_c) if z_info else np.nan
+        )
         gap_elise = ((om_elise - om_exact) / om_exact * 100.0) if z_info else np.nan
         delta_c_elise = abs(c_cvx - c_elise) if z_info else np.nan
 

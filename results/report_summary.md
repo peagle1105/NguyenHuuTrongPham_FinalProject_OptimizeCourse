@@ -1,6 +1,6 @@
 # Reproduction Summary: Convex Quadratic Surrogate Optimization for IEEE 802.15.4 TSCH
 
-- **Generated (UTC)**: `2026-12-19T18:31:28.424473+00:00`
+- **Generated (UTC)**: `2026-12-20T06:22:55.367500+00:00`
 - **Python / Packages**: Python `3.13.5`, NumPy `2.5.5`, pandas `3.1.2`, Matplotlib `3.11.2`, CVXPY `1.9.4`, OSQP `1.1.3`
 - **Platform**: `Windows-11-10.0.26340-SP0` (`Intel64 Family 6 Model 154 Stepping 3, GenuineIntel`)
 
@@ -27,22 +27,23 @@
 - Max Optimality Gap (CVXPY): **0.0948%**
 - Mean Optimality Gap (Static |C|=13): **0.9265%**
 - Mean |Delta C| (CVXPY vs Exact): **5.73 timeslots**
-- Top-1 Exact Recovery Rate: **15.0%**
+- Top-1 Exact Recovery Rate: **12.0%**
 - Top-2 Hit Rate: **22.0%**
 
 ## Section V-B / V-E: Solver Feasibility and Numerical Consistency (Table III)
 | Verification_Check | Observed_Result | Pass |
 | --- | --- | --- |
-| Stage 1 strict convexity (a_m >= 1e-8) | 3/3 metrics (100%) | True |
+| Stage 1 strict convexity (a_m >= 1e-08) | 3/3 metrics (100%) | True |
 | Stage 2 DPP compliance (is_dcp(dpp=True)) | 104/104 (100.0%) | True |
 | 1D box bounds c_cont in [10, 70] (Sec. V-B) | 104/104 (100.0%) | True |
 | 1D coprimality c_cvxpy in A_valid (Sec. V-B) | 104/104 (100.0%) | True |
 | Dynamic coprimality c_cvxpy in A_valid (Sec. V-C) | 160/160 (100.0%) | True |
 | Nonnegative regret per step (Sec. V-C) | 160/160 (100.0%) | True |
-| |c_cont - clip(-B/(2A), 10, 70)| (Sec. V-B) | Mean 1.94e-04, Max 1.78e-02 | True |
-| OSQP optimal termination status (all logged solves) | 268/268 (100.0%) | True |
-| OSQP max primal / dual residuals (all logged solves) | Max prim_res=3.23e-04, Max dual_res=2.96e-08 | True |
-| 3-cluster continuous QP bounds & sum >= 45 (Sec. V-E) | Feasible=True, sum=155.24, closed-form err=1.42e-14 | True |
+| |c_cont - clip(-B/(2A), 10, 70)| (Sec. V-B) | Mean 1.93e-04, Max 1.78e-02 | True |
+| OSQP optimal status (core logged solves) | 268/268 (100.0%) | True |
+| OSQP optimal status (noisy MC solves, Sec. V-E) | 5120/5120 (100.0%) | True |
+| OSQP max primal / dual residuals (core solves) | Max prim_res=3.23e-04, Max dual_res=2.96e-08 | True |
+| 3-cluster QP bounds & sum >= 45 (Sec. V-E) | Feasible=True, sum=155.24 (slack), cf err=1.42e-14 | True |
 
 ## Section V-C: Dynamic Adaptation Across 4 Zones (160 Iterations)
 - Cumulative Regret (CVXPY Approx): **0.03335**
@@ -53,32 +54,32 @@
 ## Section V-D: Computational Runtime Comparison (Table IV)
 | Operation | Mean_ms | Std_ms | P95_ms | P99_ms |
 | --- | --- | --- | --- | --- |
-| Offline fitting | 19.5861 | 4.8125 | 28.1368 | 34.2785 |
-| DPP initialization | 0.2435 | 0.0637 | 0.3886 | 0.4882 |
-| CVXPY online solve | 1.6779 | 0.5247 | 2.6369 | 3.8227 |
-| Exact enumeration | 1.0792 | 0.3084 | 1.9171 | 2.0697 |
-| Stepwise search (per step) | 0.0906 | 0.0130 | 0.1060 | 0.1564 |
+| Offline fitting | 19.0463 | 3.4260 | 25.9088 | 27.7670 |
+| DPP initialization | 0.2735 | 0.0981 | 0.4564 | 0.6503 |
+| CVXPY online solve | 1.7224 | 0.7587 | 3.1612 | 5.1488 |
+| Exact enumeration | 1.0678 | 0.1869 | 1.4791 | 1.7250 |
+| Stepwise search (per step) | 0.0978 | 0.0130 | 0.1187 | 0.1361 |
 
 ## Section V-E: Noise Robustness & 3-Cluster Continuous Timing Probe
 ### Noise Robustness (Averaged Across 4 Standard Scenarios, 80 Trials Each)
 | noise_sigma | std_c_cvxpy | std_c_raw_noisy | mean_gap_cvxpy_pct | mean_gap_raw_noisy_pct |
 | --- | --- | --- | --- | --- |
 | 0.0000 | 0.0000 | 0.0000 | 0.0188 | 0.0000 |
-| 0.0100 | 5.1745 | 12.1200 | 0.0440 | 0.1506 |
-| 0.0200 | 8.2722 | 15.2254 | 0.0834 | 0.2636 |
-| 0.0300 | 11.5226 | 15.4611 | 0.1262 | 0.2950 |
-| 0.0500 | 14.3729 | 16.1497 | 0.2077 | 0.3237 |
+| 0.0100 | 5.4300 | 12.1200 | 0.0536 | 0.1506 |
+| 0.0200 | 8.6434 | 15.2254 | 0.0951 | 0.2636 |
+| 0.0300 | 12.2089 | 15.4611 | 0.1465 | 0.2950 |
+| 0.0500 | 14.8835 | 16.1497 | 0.2275 | 0.3237 |
 
 ### 3-Cluster Continuous QP vs. Extrapolated O(N^3) Search
 | candidate_size_N | enum_1d_us | enum_3clusters_est_ms | cvxpy_3clusters_coupled_ms |
 | --- | --- | --- | --- |
-| 10.0000 | 27.4873 | 2.7487 | 1.1615 |
-| 25.0000 | 28.4403 | 17.7752 | 1.1615 |
-| 50.0000 | 28.2433 | 70.6083 | 1.1615 |
-| 100.0000 | 29.5637 | 295.6367 | 1.1615 |
-| 250.0000 | 38.5367 | 2408.5417 | 1.1615 |
-| 500.0000 | 46.7477 | 1.169e+04 | 1.1615 |
-| 1000.0000 | 53.7297 | 5.373e+04 | 1.1615 |
+| 10.0000 | 31.7350 | 3.1735 | 1.2141 |
+| 25.0000 | 32.4393 | 20.2746 | 1.2141 |
+| 50.0000 | 31.4097 | 78.5242 | 1.2141 |
+| 100.0000 | 30.1753 | 301.7533 | 1.2141 |
+| 250.0000 | 30.9067 | 1931.6667 | 1.2141 |
+| 500.0000 | 35.7997 | 8949.9167 | 1.2141 |
+| 1000.0000 | 44.9623 | 4.496e+04 | 1.2141 |
 
 ## Section V-F: Qualitative Comparison with ELISE Benchmarks
 | zone | c_exact | c_cvxpy | c_elise_steady | cvxpy_gap_vs_exact_pct | elise_steady_gap_vs_exact_pct | cvxpy_conv_steps | elise_conv_steps |

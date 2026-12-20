@@ -145,7 +145,7 @@ class ConvexQuadraticSurrogateFitter:
         constraints: list[Constraint] = [self.a_var >= self.eps]
         self.problem = cp.Problem(objective, constraints)
 
-    def fit(self, y_samples: Any, solver: Any = cp.OSQP, warm_start: bool = False) -> tuple[float, float, float]:
+    def fit(self, y_samples: Any, solver: Any = cp.OSQP, warm_start: bool = False, return_status: bool = False) -> Any:
         """Fit surrogate coefficients for a new observation vector y_samples."""
         y_arr = np.asarray(y_samples, dtype=float)
         if y_arr.shape != self.c_arr.shape:
@@ -156,6 +156,8 @@ class ConvexQuadraticSurrogateFitter:
         a_val = _extract_scalar(self.a_var, "Convex surrogate fit", self.problem.status)
         b_val = _extract_scalar(self.b_var, "Convex surrogate fit", self.problem.status)
         d_val = _extract_scalar(self.d_var, "Convex surrogate fit", self.problem.status)
+        if return_status:
+            return (a_val, b_val, d_val), str(self.problem.status)
         return a_val, b_val, d_val
 
 
@@ -166,6 +168,8 @@ def prepare_convex_surrogates(
     rng: Any = None,
     eps: float = 1e-8,
     return_diagnostics: Literal[False] = False,
+    noise_scales: dict[str, float] | None = None,
+    model_coeffs: tuple[Any, Any, Any] | None = None,
 ) -> dict[str, tuple[float, float, float]]: ...
 
 
@@ -177,19 +181,31 @@ def prepare_convex_surrogates(
     eps: float = 1e-8,
     *,
     return_diagnostics: Literal[True],
+    noise_scales: dict[str, float] | None = None,
+    model_coeffs: tuple[Any, Any, Any] | None = None,
 ) -> tuple[dict[str, tuple[float, float, float]], dict[str, dict[str, Any]]]: ...
 
 
-def prepare_convex_surrogates(valid_set, noise_std=0.0, rng=None, eps=1e-8, return_diagnostics=False):
+def prepare_convex_surrogates(
+    valid_set,
+    noise_std=0.0,
+    rng=None,
+    eps=1e-8,
+    return_diagnostics=False,
+    noise_scales=None,
+    model_coeffs=None,
+):
     """Offline Stage 1: Fit convex quadratic surrogates for P_tilde, D_tilde, and R_tilde."""
     if rng is None:
         rng = np.random.default_rng(42)
 
-    p_vals, d_vals, r_vals = eval_metrics(valid_set)
+    p_c, d_c, r_c = model_coeffs if model_coeffs is not None else (None, None, None)
+    p_vals, d_vals, r_vals = eval_metrics(valid_set, p_coeffs=p_c, d_coeffs=d_c, r_coeffs=r_c)
     if noise_std > 0.0:
-        p_vals = p_vals + rng.normal(0.0, noise_std * 0.1, size=len(valid_set))
-        d_vals = d_vals + rng.normal(0.0, noise_std * 0.2, size=len(valid_set))
-        r_vals = r_vals + rng.normal(0.0, noise_std * 1.0, size=len(valid_set))
+        scales = noise_scales or {"P": 0.1, "D": 0.2, "R": 1.0}
+        p_vals = p_vals + rng.normal(0.0, noise_std * float(scales["P"]), size=len(valid_set))
+        d_vals = d_vals + rng.normal(0.0, noise_std * float(scales["D"]), size=len(valid_set))
+        r_vals = r_vals + rng.normal(0.0, noise_std * float(scales["R"]), size=len(valid_set))
 
     if not return_diagnostics:
         p_quad = fit_convex_quadratic_surrogate_cvxpy(valid_set, p_vals, eps=eps)
@@ -216,17 +232,17 @@ def compute_combined_surrogate_coeffs(surrogates, alpha, beta, gamma):
     return A, B, E
 
 
-def project_to_valid_set(c_cont, valid_set, alpha=None, beta=None, gamma=None):
+def project_to_valid_set(c_cont, valid_set, alpha=None, beta=None, gamma=None, objective_fn=None):
     """
     Project continuous optimum c_cont onto A_valid via 3-point local neighborhood N(c_cont)
-    evaluated on the exact empirical objective (Eqs. 17-18).
+    evaluated on objective_fn if provided, or the exact empirical objective (Eqs. 17-18).
     """
     valid_arr = np.sort(np.asarray(valid_set, dtype=int))
     if valid_arr.size == 0:
         raise ValueError("valid_set must be non-empty.")
     idx_closest = int(np.argmin(np.abs(valid_arr - c_cont)))
 
-    if alpha is None or beta is None or gamma is None:
+    if objective_fn is None and (alpha is None or beta is None or gamma is None):
         return int(valid_arr[idx_closest])
 
     candidates = {int(valid_arr[idx_closest])}
@@ -235,7 +251,10 @@ def project_to_valid_set(c_cont, valid_set, alpha=None, beta=None, gamma=None):
     if idx_closest < len(valid_arr) - 1:
         candidates.add(int(valid_arr[idx_closest + 1]))
 
-    best_c = min(candidates, key=lambda c: eval_objective(c, alpha, beta, gamma))
+    if objective_fn is not None:
+        best_c = min(candidates, key=objective_fn)
+    else:
+        best_c = min(candidates, key=lambda c: eval_objective(c, alpha, beta, gamma))
     return int(best_c)
 
 
@@ -246,13 +265,14 @@ class CVXPYSolverWrapper:
         subject to     c_min <= c <= c_max
     """
 
-    def __init__(self, valid_set, surrogates):
+    def __init__(self, valid_set, surrogates, c_min=None, c_max=None, model_coeffs=None):
         self.valid_set = np.asarray(valid_set, dtype=int)
         if self.valid_set.size == 0:
             raise ValueError("valid_set must be non-empty.")
         self.surrogates = surrogates
-        self.c_min = float(np.min(self.valid_set))
-        self.c_max = float(np.max(self.valid_set))
+        self.c_min = float(c_min) if c_min is not None else float(np.min(self.valid_set))
+        self.c_max = float(c_max) if c_max is not None else float(np.max(self.valid_set))
+        self.model_coeffs = model_coeffs
 
         self.c_var = cp.Variable(name="slotframe_size")
         self.A_param = cp.Parameter(nonneg=True, name="A_quad")
@@ -268,6 +288,12 @@ class CVXPYSolverWrapper:
         ]
         self.problem = cp.Problem(objective, constraints)
 
+    def _eval_obj(self, c, alpha, beta, gamma):
+        if self.model_coeffs is not None:
+            p_c, d_c, r_c = self.model_coeffs
+            return eval_objective(c, alpha, beta, gamma, p_coeffs=p_c, d_coeffs=d_c, r_coeffs=r_c)
+        return eval_objective(c, alpha, beta, gamma)
+
     def is_dpp(self):
         """Return whether the CVXPY problem satisfies Disciplined Parametrized Programming."""
         return bool(cast(Any, self.problem).is_dcp(dpp=True))
@@ -280,24 +306,30 @@ class CVXPYSolverWrapper:
         self.D_param.value = E_val
         return A_val, B_val, E_val
 
-    def solve(self, alpha, beta, gamma, solver=cp.OSQP, warm_start=True):
-        """Fast online solve path used for runtime benchmarking."""
+    def solve(self, alpha, beta, gamma, solver=cp.OSQP, warm_start=True, projection_objective_fn=None):
+        """Fast online solve path used for runtime benchmarking and noisy trials."""
         self._set_parameters(alpha, beta, gamma)
         self.problem.solve(solver=solver, warm_start=warm_start)
         c_cont = _extract_scalar(self.c_var, "Online QP solve", self.problem.status)
 
-        c_discrete = project_to_valid_set(c_cont, self.valid_set, alpha, beta, gamma)
-        omega_val = eval_objective(c_discrete, alpha, beta, gamma)
+        proj_fn = projection_objective_fn
+        if proj_fn is None:
+            proj_fn = lambda c: self._eval_obj(c, alpha, beta, gamma)
+        c_discrete = project_to_valid_set(c_cont, self.valid_set, alpha, beta, gamma, objective_fn=proj_fn)
+        omega_val = self._eval_obj(c_discrete, alpha, beta, gamma)
         return c_discrete, float(omega_val), c_cont
 
-    def solve_with_diagnostics(self, alpha, beta, gamma, solver=cp.OSQP):
+    def solve_with_diagnostics(self, alpha, beta, gamma, solver=cp.OSQP, projection_objective_fn=None):
         """Online solve returning full OSQP diagnostics and analytical closed-form verification."""
         A_val, B_val, E_val = self._set_parameters(alpha, beta, gamma)
         self.problem.solve(solver=solver, warm_start=True)
         c_cont = _extract_scalar(self.c_var, "Online QP solve", self.problem.status)
 
-        c_discrete = project_to_valid_set(c_cont, self.valid_set, alpha, beta, gamma)
-        omega_val = float(eval_objective(c_discrete, alpha, beta, gamma))
+        proj_fn = projection_objective_fn
+        if proj_fn is None:
+            proj_fn = lambda c: self._eval_obj(c, alpha, beta, gamma)
+        c_discrete = project_to_valid_set(c_cont, self.valid_set, alpha, beta, gamma, objective_fn=proj_fn)
+        omega_val = float(self._eval_obj(c_discrete, alpha, beta, gamma))
 
         if A_val > 0.0:
             c_closed_form = float(np.clip(-B_val / (2.0 * A_val), self.c_min, self.c_max))

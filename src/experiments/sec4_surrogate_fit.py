@@ -4,7 +4,7 @@ import pandas as pd
 
 from src.config import TABLES_DIR, ensure_result_dirs, load_settings
 from src.convex_surrogate import prepare_convex_surrogates
-from src.elise_benchmark import get_valid_slotframes
+from src.elise_benchmark import get_model_coeffs, get_valid_slotframes
 
 
 def run_sec4_surrogate_fit(settings=None):
@@ -14,10 +14,13 @@ def run_sec4_surrogate_fit(settings=None):
         settings = load_settings()
 
     m_cfg = settings["model"]
+    model_coeffs = get_model_coeffs(settings)
     valid = get_valid_slotframes(m_cfg["c_min"], m_cfg["c_max"], tuple(m_cfg["other_slotframes"]))
     eps = float(m_cfg["surrogate_convexity_eps"])
 
-    surrogates, diags = prepare_convex_surrogates(valid, eps=eps, return_diagnostics=True)
+    surrogates, diags = prepare_convex_surrogates(
+        valid, eps=eps, return_diagnostics=True, model_coeffs=model_coeffs
+    )
 
     metric_labels = {
         "P": "Power P_tilde(c)",

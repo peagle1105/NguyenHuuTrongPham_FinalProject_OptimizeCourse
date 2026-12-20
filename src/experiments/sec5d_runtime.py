@@ -7,7 +7,7 @@ import pandas as pd
 from src.baselines import solve_exact_enumeration, step_local_search
 from src.config import RAW_DIR, TABLES_DIR, ensure_result_dirs, load_settings
 from src.convex_surrogate import CVXPYSolverWrapper, prepare_convex_surrogates
-from src.elise_benchmark import ELISE_PUBLISHED_BENCHMARKS, get_valid_slotframes
+from src.elise_benchmark import ELISE_PUBLISHED_BENCHMARKS, get_model_coeffs, get_valid_slotframes
 
 
 def benchmark_func(fn, n_warmup=20, n_runs=500):
@@ -34,21 +34,26 @@ def run_sec5d_runtime(settings=None):
     a, b, g = [float(x) for x in exp_cfg["weights"]]
     eps = float(m_cfg["surrogate_convexity_eps"])
 
+    model_coeffs = get_model_coeffs(settings)
     valid = get_valid_slotframes(m_cfg["c_min"], m_cfg["c_max"], tuple(m_cfg["other_slotframes"]))
 
     offline_fit_ms = benchmark_func(
-        lambda: prepare_convex_surrogates(valid, eps=eps),
+        lambda: prepare_convex_surrogates(valid, eps=eps, model_coeffs=model_coeffs),
         n_warmup=int(exp_cfg["offline_warmup"]),
         n_runs=int(exp_cfg["offline_runs"]),
     )
-    surrogates = prepare_convex_surrogates(valid, eps=eps)
+    surrogates = prepare_convex_surrogates(valid, eps=eps, model_coeffs=model_coeffs)
 
     compile_ms = benchmark_func(
-        lambda: CVXPYSolverWrapper(valid, surrogates),
+        lambda: CVXPYSolverWrapper(
+            valid, surrogates, c_min=m_cfg["c_min"], c_max=m_cfg["c_max"], model_coeffs=model_coeffs
+        ),
         n_warmup=int(exp_cfg["dpp_init_warmup"]),
         n_runs=int(exp_cfg["dpp_init_runs"]),
     )
-    cvx_solver = CVXPYSolverWrapper(valid, surrogates)
+    cvx_solver = CVXPYSolverWrapper(
+        valid, surrogates, c_min=m_cfg["c_min"], c_max=m_cfg["c_max"], model_coeffs=model_coeffs
+    )
 
     n_runs = int(exp_cfg["online_runs"])
     online_cvx_ms = benchmark_func(
@@ -57,13 +62,13 @@ def run_sec5d_runtime(settings=None):
         n_runs=n_runs,
     )
     online_exact_ms = benchmark_func(
-        lambda: solve_exact_enumeration(a, b, g, valid),
+        lambda: solve_exact_enumeration(a, b, g, valid, model_coeffs=model_coeffs),
         n_warmup=int(exp_cfg["online_exact_warmup"]),
         n_runs=n_runs,
     )
     step_c = int(exp_cfg["stepwise_bench_c"])
     online_step_ms = benchmark_func(
-        lambda: step_local_search(step_c, a, b, g, valid),
+        lambda: step_local_search(step_c, a, b, g, valid, model_coeffs=model_coeffs),
         n_warmup=int(exp_cfg["online_step_warmup"]),
         n_runs=n_runs,
     )

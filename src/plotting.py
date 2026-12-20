@@ -15,7 +15,7 @@ def _format_quadratic_eq(A, B, E):
     """Format Omega_hat(c) = A*c^2 + B*c + E as a readable mathtext string."""
     b_sign = "+" if B >= 0 else "-"
     e_sign = "+" if E >= 0 else "-"
-    return rf"$q_m(c) = {A:.2e}\,c^2 {b_sign} {abs(B):.2e}\,c {e_sign} {abs(E):.4f}$"
+    return rf"$\hat{{\Omega}}(c) = {A:.2e}\,c^2 {b_sign} {abs(B):.2e}\,c {e_sign} {abs(E):.4f}$"
 
 
 def plot_fig2_surrogate_fit(settings=None, surrogates=None):
@@ -47,7 +47,7 @@ def plot_fig2_surrogate_fit(settings=None, surrogates=None):
         )
         ax.plot(
             c_dense, q_vals, color="#d62728", linewidth=2.0, zorder=4,
-            label=r"$q_m(c)$ (constrained LS fit)",
+            label=r"$\hat{\Omega}(c)$ (combined convex surrogate)",
         )
 
         eq_text = _format_quadratic_eq(A, B, E)
@@ -61,7 +61,7 @@ def plot_fig2_surrogate_fit(settings=None, surrogates=None):
 
         pretty_name = name.replace("_", " ")
         ax.set_title(rf"{pretty_name} ($\alpha={alpha},\ \beta={beta},\ \gamma={gamma}$)")
-        ax.set_ylabel(r"Cost $\Omega(c)$ / $q_m(c)$")
+        ax.set_ylabel(r"Cost $\Omega(c)$ / $\hat{\Omega}(c)$")
         ax.margins(y=0.15)
         ax.grid(True, linestyle="--", alpha=0.45)
         ax.legend(
@@ -74,7 +74,7 @@ def plot_fig2_surrogate_fit(settings=None, surrogates=None):
     axes_flat[3].set_xlabel(r"Slotframe Size $c \in \mathcal{A}_{\mathrm{valid}}$")
 
     fig.suptitle(
-        r"Discrete Cost Function $\Omega(c)$ vs. Constrained Least-Squares Fit $q_m(c)$",
+        r"Discrete Cost Function $\Omega(c)$ vs. Combined Convex Surrogate $\hat{\Omega}(c)$",
         fontsize=12.5, fontweight="bold",
     )
     plt.tight_layout(rect=(0.0, 0.0, 1.0, 0.96))
@@ -140,9 +140,10 @@ def generate_all_plots(settings=None, surrogates=None):
     for boundary in [40, 80, 120]:
         axes[0].axvline(boundary, color="red", linestyle="--", alpha=0.6)
     axes[0].set_ylabel("Slotframe Size |C|")
+    axes[0].set_ylim(5, 86)
     axes[0].set_title("Dynamic Adaptation Across 4 User Requirement Zones (CVXPY vs ELISE & Baselines)")
     axes[0].grid(True, linestyle="--", alpha=0.4)
-    axes[0].legend(loc="upper left", ncol=2)
+    axes[0].legend(loc="upper center", ncol=3, fontsize=8.5, framealpha=0.95)
 
     axes[1].plot(df2["iteration"], df2["omega_exact"], "k--", linewidth=1.5, label="Exact Optimal Cost")
     axes[1].plot(df2["iteration"], df2["omega_cvxpy"], color="#1f77b4", linewidth=1.8, label="CVXPY Approx Cost")
@@ -157,8 +158,9 @@ def generate_all_plots(settings=None, surrogates=None):
         axes[1].axvline(boundary, color="red", linestyle="--", alpha=0.6)
     axes[1].set_xlabel("Iteration")
     axes[1].set_ylabel("Objective Cost Omega(|C|)")
+    axes[1].set_ylim(0.20, 1.88)
     axes[1].grid(True, linestyle="--", alpha=0.4)
-    axes[1].legend(loc="upper right", ncol=2)
+    axes[1].legend(loc="upper center", ncol=3, fontsize=8.5, framealpha=0.95)
 
     plt.tight_layout()
     plt.savefig(FIGURES_DIR / "fig4_dynamic_adaptation.png")
@@ -188,7 +190,7 @@ def generate_all_plots(settings=None, surrogates=None):
     )
     axes[1].set_xlabel("Candidate Grid Size N per Cluster")
     axes[1].set_ylabel("Solving Time (ms, log scale)")
-    axes[1].set_title("(b) Computational Scaling When Extending Problem")
+    axes[1].set_title("(b) 3-Cluster Continuous QP Timing Probe")
     axes[1].grid(True, which="both", linestyle="--", alpha=0.5)
     axes[1].legend()
 
@@ -210,9 +212,10 @@ def generate_all_plots(settings=None, surrogates=None):
     axes[0].set_xticks(x)
     axes[0].set_xticklabels(z_labels)
     axes[0].set_ylabel("Slotframe Size |C|")
+    axes[0].set_ylim(0, 86)
     axes[0].set_title("(a) Slotframe Selection Across 4 Zones")
     axes[0].grid(axis="y", linestyle="--", alpha=0.5)
-    axes[0].legend()
+    axes[0].legend(loc="upper center", ncol=3, fontsize=8.0, framealpha=0.95)
 
     axes[1].plot(df5_lc["timesteps_k"], df5_lc["PPO_reward"], "o-", color="#1f77b4", label="ELISE PPO (ref)")
     axes[1].plot(df5_lc["timesteps_k"], df5_lc["DQN_reward"], "s--", color="#2ca02c", label="ELISE DQN (ref)")

@@ -45,6 +45,18 @@ _(Optional)_ To test a single custom weight triple $(\alpha, \beta, \gamma)$ wit
 python run_report.py --weights 0.5 0.3 0.2
 ```
 
+Expected runtime for `python run_report.py` is roughly **20 seconds** on a modern laptop CPU (Python 3.13 + CVXPY/OSQP).
+
+## Repository Structure & Attribution
+
+- `config/experiment_settings.json` — Centralized model coefficients, standard scenarios, seeds, and runtime parameters
+- `src/elise_benchmark.py` — **Reproduced** ELISE empirical polynomials, coprime domain, scalarization, and published RL/testbed reference numbers
+- `src/convex_surrogate.py` — **Original** Stage 1 offline convex quadratic fitting, Stage 2 DPP-OSQP solver + 3-point local discrete projection, and 3-cluster continuous QP timing probe
+- `src/baselines.py` — Exact enumeration, stepwise local search, static reference schedule, and ELISE reference trajectory helper
+- `src/validation.py` — Feasibility, coprimality, closed-form consistency, and OSQP status/residual verification (core + noisy MC solves)
+- `src/experiments/` — Modular experiment runners (`sec4`, `sec5b`–`sec5f`)
+- `src/plotting.py` — Report-aligned figure generation (`fig2`–`fig6`)
+
 ## Output Files
 
 Running `python run_report.py` prints the full summary in the terminal and writes all outputs to `results/`:

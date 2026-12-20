@@ -111,16 +111,31 @@ def is_coprime_slotframe(c, other_slotframes=OTHER_SLOTFRAMES, c_min=C_MIN, c_ma
     return all(math.gcd(c_int, sf) == 1 for sf in other_slotframes)
 
 
-def eval_metrics(c):
+def get_model_coeffs(settings=None):
+    """Return (p_coeffs, d_coeffs, r_coeffs) from settings JSON, falling back to module defaults."""
+    if settings is None or "model" not in settings:
+        return P_COEFFS.copy(), D_COEFFS.copy(), R_COEFFS.copy()
+    m = settings["model"]
+    return (
+        np.asarray(m.get("p_coeffs", P_COEFFS), dtype=float),
+        np.asarray(m.get("d_coeffs", D_COEFFS), dtype=float),
+        np.asarray(m.get("r_coeffs", R_COEFFS), dtype=float),
+    )
+
+
+def eval_metrics(c, p_coeffs=None, d_coeffs=None, r_coeffs=None):
     """Evaluate normalized empirical metrics P_tilde(c), D_tilde(c), R_tilde(c) (Eqs. 2-4)."""
-    p_tilde = np.polyval(P_COEFFS, c)
-    d_tilde = np.polyval(D_COEFFS, c)
-    r_tilde = np.polyval(R_COEFFS, c)
+    pc = P_COEFFS if p_coeffs is None else p_coeffs
+    dc = D_COEFFS if d_coeffs is None else d_coeffs
+    rc = R_COEFFS if r_coeffs is None else r_coeffs
+    p_tilde = np.polyval(pc, c)
+    d_tilde = np.polyval(dc, c)
+    r_tilde = np.polyval(rc, c)
     return p_tilde, d_tilde, r_tilde
 
 
-def eval_objective(c, alpha, beta, gamma, w2=1.0):
+def eval_objective(c, alpha, beta, gamma, w2=1.0, p_coeffs=None, d_coeffs=None, r_coeffs=None):
     """Evaluate static multi-objective cost Omega(c; alpha, beta, gamma) (Eq. 5)."""
-    p_tilde, d_tilde, r_tilde = eval_metrics(c)
+    p_tilde, d_tilde, r_tilde = eval_metrics(c, p_coeffs=p_coeffs, d_coeffs=d_coeffs, r_coeffs=r_coeffs)
     w1 = alpha * p_tilde + beta * d_tilde + (1.0 - gamma) * r_tilde
     return w1 * w2

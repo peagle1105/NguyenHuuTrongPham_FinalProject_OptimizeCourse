@@ -1,4 +1,4 @@
 metric,cvxpy_surrogate_approach,elise_rl_paper_ref,notes
-Training_Time_50k_Steps_Hours,5.440578888869317e-06,3333.3333333333335,ELISE testbed ~240s/iter (3333.3h); Cooja ~30s/iter (416.7h)
-160_Iteration_Evaluation_Hours,7.457510222092322e-05,10.666666666666666,ELISE paper Sec. V-D reports ~10.67h per 160-iteration testbed episode (~4 min/iter)
-Online_Decision_Time_Per_Step_ms,1.6779397999707726,240000.0,CVXPY solves in ~1.68 ms (numerical solve only); ELISE window spans ~240 s in physical testbed
+Training_Time_50k_Steps_Hours,5.290639444446141e-06,3333.3333333333335,ELISE testbed ~240s/iter (3333.3h); Cooja ~30s/iter (416.7h)
+160_Iteration_Evaluation_Hours,7.655074666601851e-05,10.666666666666666,ELISE paper Sec. V-D reports ~10.67h per 160-iteration testbed episode (~4 min/iter)
+Online_Decision_Time_Per_Step_ms,1.7223917999854166,240000.0,CVXPY solves in ~1.72 ms (numerical solve only); ELISE window spans ~240 s in physical testbed

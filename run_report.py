@@ -19,7 +19,7 @@ from src.config import (
     load_settings,
 )
 from src.convex_surrogate import CVXPYSolverWrapper, prepare_convex_surrogates
-from src.elise_benchmark import get_valid_slotframes, is_coprime_slotframe
+from src.elise_benchmark import get_model_coeffs, get_valid_slotframes, is_coprime_slotframe
 from src.experiments.sec4_surrogate_fit import run_sec4_surrogate_fit
 from src.experiments.sec5b_accuracy import run_sec5b_accuracy
 from src.experiments.sec5c_dynamic import run_sec5c_dynamic
@@ -180,19 +180,26 @@ def run_custom_weights(weights, settings):
         raise ValueError("Reliability weight gamma must satisfy gamma < 1 for strict convexity.")
 
     m_cfg = settings["model"]
+    model_coeffs = get_model_coeffs(settings)
     valid = get_valid_slotframes(m_cfg["c_min"], m_cfg["c_max"], tuple(m_cfg["other_slotframes"]))
-    surrogates = prepare_convex_surrogates(valid, eps=float(m_cfg["surrogate_convexity_eps"]))
-    solver = CVXPYSolverWrapper(valid, surrogates)
+    surrogates = prepare_convex_surrogates(
+        valid, eps=float(m_cfg["surrogate_convexity_eps"]), model_coeffs=model_coeffs
+    )
+    solver = CVXPYSolverWrapper(
+        valid, surrogates, c_min=m_cfg["c_min"], c_max=m_cfg["c_max"], model_coeffs=model_coeffs
+    )
 
     t0 = time.perf_counter()
-    c_exact, om_exact = solve_exact_enumeration(a, b, g, valid)
+    c_exact, om_exact = solve_exact_enumeration(a, b, g, valid, model_coeffs=model_coeffs)
     t_exact_ms = (time.perf_counter() - t0) * 1e3
 
     t0 = time.perf_counter()
     c_cvx, om_cvx, c_cont, diag = solver.solve_with_diagnostics(a, b, g)
     t_cvx_ms = (time.perf_counter() - t0) * 1e3
 
-    c_stat, om_stat = solve_static_baseline(a, b, g, static_c=int(m_cfg["static_baseline_c"]))
+    c_stat, om_stat = solve_static_baseline(
+        a, b, g, static_c=int(m_cfg["static_baseline_c"]), model_coeffs=model_coeffs
+    )
     gap_cvx = (om_cvx - om_exact) / om_exact * 100.0
     gap_stat = (om_stat - om_exact) / om_exact * 100.0
 
@@ -238,7 +245,7 @@ def run_full_report(settings):
     df_table4, _ = run_sec5d_runtime(settings=settings)
 
     _banner("6. NOISE ROBUSTNESS & 3-CLUSTER QP PROBE (SECTION V-E)")
-    df_noise, df_scale, three_cluster_diag = run_sec5e_noise_scaling(
+    df_noise, df_scale, three_cluster_diag, noise_osqp_diag = run_sec5e_noise_scaling(
         settings=settings, surrogates=surrogates, skip_noise=False
     )
 
@@ -252,6 +259,8 @@ def run_full_report(settings):
         df_sec5c=df_sec5c,
         three_cluster_diag=three_cluster_diag,
         valid_set=valid_set,
+        settings=settings,
+        noise_osqp_diag=noise_osqp_diag,
     )
     print(df_table3.to_string(index=False))
 

@@ -6,7 +6,7 @@ import pandas as pd
 from src.baselines import solve_exact_enumeration, solve_static_baseline
 from src.config import RAW_DIR, ensure_result_dirs, load_settings
 from src.convex_surrogate import CVXPYSolverWrapper, prepare_convex_surrogates
-from src.elise_benchmark import ELISE_PUBLISHED_BENCHMARKS, eval_objective, get_valid_slotframes
+from src.elise_benchmark import ELISE_PUBLISHED_BENCHMARKS, eval_objective, get_model_coeffs, get_valid_slotframes
 
 
 def run_sec5f_elise_compare(settings=None, surrogates=None):
@@ -16,11 +16,17 @@ def run_sec5f_elise_compare(settings=None, surrogates=None):
         settings = load_settings()
 
     m_cfg = settings["model"]
+    model_coeffs = get_model_coeffs(settings)
+    p_c, d_c, r_c = model_coeffs
     static_c = int(m_cfg["static_baseline_c"])
     valid = get_valid_slotframes(m_cfg["c_min"], m_cfg["c_max"], tuple(m_cfg["other_slotframes"]))
     if surrogates is None:
-        surrogates = prepare_convex_surrogates(valid, eps=float(m_cfg["surrogate_convexity_eps"]))
-    cvx_solver = CVXPYSolverWrapper(valid, surrogates)
+        surrogates = prepare_convex_surrogates(
+            valid, eps=float(m_cfg["surrogate_convexity_eps"]), model_coeffs=model_coeffs
+        )
+    cvx_solver = CVXPYSolverWrapper(
+        valid, surrogates, c_min=m_cfg["c_min"], c_max=m_cfg["c_max"], model_coeffs=model_coeffs
+    )
 
     ref = ELISE_PUBLISHED_BENCHMARKS
     zones_cfg = ref["zones"]
@@ -28,11 +34,11 @@ def run_sec5f_elise_compare(settings=None, surrogates=None):
     zone_rows = []
     for zone_name, z in zones_cfg.items():
         a, b, g = z["weights"]
-        c_exact, om_exact = solve_exact_enumeration(a, b, g, valid)
+        c_exact, om_exact = solve_exact_enumeration(a, b, g, valid, model_coeffs=model_coeffs)
         c_cvx, om_cvx, c_cont = cvx_solver.solve(a, b, g)
         c_elise = z["elise_steady_c"]
-        om_elise = eval_objective(c_elise, a, b, g)
-        _, om_orch = solve_static_baseline(a, b, g, static_c=static_c)
+        om_elise = eval_objective(c_elise, a, b, g, p_coeffs=p_c, d_coeffs=d_c, r_coeffs=r_c)
+        _, om_orch = solve_static_baseline(a, b, g, static_c=static_c, model_coeffs=model_coeffs)
 
         zone_rows.append({
             "zone": zone_name,
